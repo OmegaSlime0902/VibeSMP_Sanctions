@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registre des sanctions Minecraft</title>
+<style>
+:root{color-scheme:dark;--bg:#101510;--panel:#19221b;--panel2:#202c22;--line:#354638;--text:#edf5ed;--muted:#a9b8aa;--green:#70d487;--red:#ff7777;--yellow:#f2ca69}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#101810,#151d17);color:var(--text);font:15px/1.5 system-ui,Arial,sans-serif}
+header{padding:26px max(18px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);background:#121a14}
+h1{margin:0;font-size:clamp(22px,4vw,32px)}header p{margin:5px 0 0;color:var(--muted)}
+main{max-width:1120px;margin:28px auto;padding:0 16px}
+.toolbar{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+input,select,textarea{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:#111a13;color:var(--text);font:inherit}
+.search{max-width:330px}button{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+button:hover{border-color:var(--green)}.primary{background:#245d34;border-color:#397e4d}.small{padding:6px 10px;font-size:13px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{padding:13px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:#202c22;color:#d7e8d8;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#1d2a20}
+td.number,th.number{text-align:center;width:75px}td.count,th.count{text-align:center;width:150px}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;background:#293b2d;color:#c9f0d0;font-size:12px}
+.pill.red{background:#492727;color:#ffc1c1}.pill.yellow{background:#493d22;color:#ffe5a0}.muted{color:var(--muted)}
+.linkbtn{padding:5px 9px;background:transparent;color:var(--green);border:0;text-decoration:underline}
+.empty{text-align:center;color:var(--muted);padding:30px}
+#addRow td{background:#172119}
+.plus{font-size:21px;font-weight:700;color:var(--green);padding:2px 12px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);width:min(650px,calc(100% - 24px));max-height:88vh;padding:0;box-shadow:0 20px 70px #000b}
+dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid var(--line)}
+.modal-head h2{margin:0;font-size:20px}.modal-body{padding:20px;overflow:auto}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:13px;color:var(--muted)}
+.actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;flex-wrap:wrap}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin:14px 0}
+.summary{background:var(--panel2);padding:12px;border-radius:9px;border:1px solid var(--line)}
+.summary strong{display:block;font-size:23px}.summary span{font-size:12px;color:var(--muted)}
+.history-item{padding:12px 0;border-bottom:1px solid var(--line)}.history-item:last-child{border:0}
+.history-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.history-item p{margin:5px 0;color:var(--muted)}
+@media(max-width:600px){main{margin:18px auto}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.search{max-width:none;width:100%}.toolbar{align-items:stretch}.toolbar button{width:100%}}
+</style>
+</head>
+<body>
+<header><h1>⛏ Registre des sanctions</h1><p>Suivi des joueurs et de leur historique de modération</p></header>
+<main>
+  <div class="toolbar">
+    <input class="search" id="search" placeholder="Rechercher un joueur..." aria-label="Rechercher un joueur">
+    <button class="primary" id="addPlayer">＋ Ajouter un joueur</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="number">N°</th><th>Joueur</th><th class="count">Nombre de sanctions</th><th>Sanctions</th><th>Sanction en cours</th></tr></thead>
+      <tbody id="playersBody"></tbody>
+    </table>
+  </div>
+  <p class="muted" style="font-size:12px;margin-top:12px">Les données sont enregistrées dans le navigateur de cet appareil. Pense à exporter régulièrement une sauvegarde.</p>
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+    <button id="exportBtn">Exporter la sauvegarde</button>
+    <button id="importBtn">Importer une sauvegarde</button>
+    <input id="importFile" type="file" accept="application/json" hidden>
+  </div>
+</main>
+
+<dialog id="playerDialog">
+ <div class="modal-head"><h2>Ajouter un joueur</h2><button class="close" data-close="playerDialog">✕</button></div>
+ <div class="modal-body"><form id="playerForm">
+  <div class="field"><label for="playerName">Pseudo Minecraft</label><input id="playerName" maxlength="32" required placeholder="Ex. Steve"></div>
+  <div class="actions"><button type="button" class="close" data-close="playerDialog">Annuler</button><button class="primary">Ajouter</button></div>
+ </form></div>
+</dialog>
+
+<dialog id="historyDialog">
+ <div class="modal-head"><h2 id="historyTitle">Sanctions du joueur</h2><button class="close" data-close="historyDialog">✕</button></div>
+ <div class="modal-body">
+  <div id="historySummary"></div>
+  <h3>Historique détaillé</h3>
+  <div id="historyList"></div>
+  <div class="actions"><button id="addSanction" class="primary">＋ Ajouter une sanction</button><button id="deletePlayer">Supprimer le joueur</button></div>
+ </div>
+</dialog>
+
+<dialog id="sanctionDialog">
+ <div class="modal-head"><h2 id="sanctionTitle">Nouvelle sanction</h2><button class="close" data-close="sanctionDialog">✕</button></div>
+ <div class="modal-body"><form id="sanctionForm">
+  <div class="form-grid">
+   <div class="field"><label for="type">Type de sanction</label><select id="type" required><option>Mute</option><option>Freeze</option><option>Ban temporaire</option><option>Ban définitif</option><option>Kick</option><option>Avertissement</option><option>Autre</option></select></div>
+   <div class="field"><label for="duration">Durée</label><input id="duration" placeholder="Ex. 30 minutes, 7 jours, définitif"></div>
+   <div class="field full"><label for="reason">Motif</label><input id="reason" required placeholder="Ex. Insultes, cheat, spam..."></div>
+   <div class="field"><label for="startDate">Date de début</label><input id="startDate" type="date" required></div>
+   <div class="field"><label for="endDate">Date de fin (facultatif)</label><input id="endDate" type="date"></div>
+   <div class="field"><label for="status">Statut</label><select id="status"><option value="active">En cours</option><option value="finished">Terminée</option></select></div>
+   <div class="field"><label for="moderator">Modérateur</label><input id="moderator" placeholder="Pseudo du modérateur"></div>
+  </div>
+  <div class="actions"><button type="button" class="close" data-close="sanctionDialog">Annuler</button><button class="primary">Enregistrer</button></div>
+ </form></div>
+</dialog>
+
+<dialog id="detailDialog">
+ <div class="modal-head"><h2>Détail de la sanction</h2><button class="close" data-close="detailDialog">✕</button></div>
+ <div class="modal-body" id="detailContent"></div>
+</dialog>
+
+<script>
+const KEY='minecraft-sanctions-v1';
+let players=JSON.parse(localStorage.getItem(KEY)||'[]');
+let selectedPlayerId=null;
+let selectedSanctionId=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(players));render()};
+const getPlayer=id=>players.find(p=>p.id===id);
+const isActive=s=>s.status==='active';
+function mainStatus(p){
+ const active=p.sanctions.filter(isActive);
+ if(active.some(s=>s.type==='Ban définitif')) return '<span class="pill red">Banni</span>';
+ if(active.length) return '<span class="pill yellow">Oui</span>';
+ return '<span class="pill">Non</span>';
+}
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ const body=$('playersBody');
+ const visible=players.filter(p=>p.name.toLowerCase().includes(q));
+ if(!visible.length){body.innerHTML=`<tr><td colspan="5" class="empty">${players.length?'Aucun joueur trouvé.':'Aucun joueur enregistré. Clique sur « Ajouter un joueur » pour commencer.'}</td></tr>`;return}
+ body.innerHTML=visible.map(p=>{
+  const realIndex=players.indexOf(p)+1;
+  return `<tr>
+   <td class="number">${realIndex}</td>
+   <td><strong>${esc(p.name)}</strong></td>
+   <td class="count"><strong>${p.sanctions.length}</strong></td>
+   <td><button class="linkbtn" data-history="${p.id}">Voir les sanctions (${p.sanctions.length})</button></td>
+   <td>${mainStatus(p)}</td>
+  </tr>`;
+ }).join('');
+ body.querySelectorAll('[data-history]').forEach(b=>b.addEventListener('click',()=>openHistory(b.dataset.history)));
+}
+function openHistory(id){
+ selectedPlayerId=id;const p=getPlayer(id);if(!p)return;
+ $('historyTitle').textContent='Sanctions de '+p.name;
+ const counts={};p.sanctions.forEach(s=>counts[s.type]=(counts[s.type]||0)+1);
+ $('historySummary').innerHTML=`<div class="summary-grid"><div class="summary"><strong>${p.sanctions.length}</strong><span>Sanctions au total</span></div>${Object.entries(counts).map(([t,n])=>`<div class="summary"><strong>${n}</strong><span>${esc(t)}${n>1?'s':''}</span></div>`).join('')}</div>`;
+ $('historyList').innerHTML=p.sanctions.length?p.sanctions.map((s,i)=>`<div class="history-item"><div class="history-top"><strong>${i+1}. ${esc(s.type)}</strong><button class="small" data-detail="${s.id}">Voir le détail</button></div><p>${esc(s.reason)} · ${esc(s.duration||'Durée non précisée')} · <span class="pill ${isActive(s)?'yellow':''}">${isActive(s)?'En cours':'Terminée'}</span></p></div>`).join(''):'<p class="muted">Aucune sanction pour ce joueur.</p>';
+ $('historyList').querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>openDetail(b.dataset.detail)));
+ $('historyDialog').showModal();
+}
+function openDetail(id){
+ const p=getPlayer(selectedPlayerId),s=p?.sanctions.find(x=>x.id===id);if(!s)return;
+ selectedSanctionId=id;
+ $('detailContent').innerHTML=`<div class="summary-grid"><div class="summary"><strong>${esc(s.type)}</strong><span>Type</span></div><div class="summary"><strong>${esc(s.duration||'Non précisée')}</strong><span>Durée</span></div></div>
+ <p><b>Motif :</b> ${esc(s.reason)}</p><p><b>Date de début :</b> ${esc(s.startDate||'Non précisée')}</p><p><b>Date de fin :</b> ${esc(s.endDate||'Non précisée')}</p><p><b>Statut :</b> ${isActive(s)?'En cours':'Terminée'}</p><p><b>Modérateur :</b> ${esc(s.moderator||'Non renseigné')}</p>
+ <div class="actions"><button id="toggleStatus">${isActive(s)?'Marquer comme terminée':'Remettre en cours'}</button><button id="deleteSanction">Supprimer cette sanction</button></div>`;
+ $('detailDialog').showModal();
+ $('toggleStatus').onclick=()=>{s.status=isActive(s)?'finished':'active';save();$('detailDialog').close();openHistory(selectedPlayerId)};
+ $('deleteSanction').onclick=()=>{if(confirm('Supprimer définitivement cette sanction ?')){p.sanctions=p.sanctions.filter(x=>x.id!==id);save();$('detailDialog').close();openHistory(selectedPlayerId)}};
+}
+$('addPlayer').onclick=()=>$('playerDialog').showModal();
+$('playerForm').onsubmit=e=>{
+ e.preventDefault();const name=$('playerName').value.trim();
+ if(players.some(p=>p.name.toLowerCase()===name.toLowerCase())){alert('Ce joueur existe déjà.');return}
+ const p={id:crypto.randomUUID(),name,sanctions:[]};players.push(p);save();$('playerForm').reset();$('playerDialog').close();openHistory(p.id);
+};
+$('addSanction').onclick=()=>{
+ $('sanctionForm').reset();$('startDate').value=new Date().toISOString().slice(0,10);$('status').value='active';$('sanctionDialog').showModal();
+};
+$('sanctionForm').onsubmit=e=>{
+ e.preventDefault();const p=getPlayer(selectedPlayerId);if(!p)return;
+ p.sanctions.push({id:crypto.randomUUID(),type:$('type').value,duration:$('duration').value.trim(),reason:$('reason').value.trim(),startDate:$('startDate').value,endDate:$('endDate').value,status:$('status').value,moderator:$('moderator').value.trim()});
+ save();$('sanctionDialog').close();openHistory(selectedPlayerId);
+};
+$('deletePlayer').onclick=()=>{
+ const p=getPlayer(selectedPlayerId);if(p&&confirm('Supprimer '+p.name+' et tout son historique ?')){players=players.filter(x=>x.id!==selectedPlayerId);save();$('historyDialog').close()}
+};
+$('search').addEventListener('input',render);
+document.querySelectorAll('.close').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(players,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sauvegarde-sanctions-minecraft.json';a.click();URL.revokeObjectURL(a.href)};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(p=>p.name&&Array.isArray(p.sanctions)))throw Error();if(confirm('Remplacer la liste actuelle par cette sauvegarde ?')){players=data;save();}}catch{alert('Fichier de sauvegarde invalide.')}e.target.value=''};
+render();
+</script>
+</body>
+</html>
